@@ -1042,6 +1042,54 @@
         let n = (lista.nombre || '').toLowerCase();
         return n.includes('fraccion') ? 45 : 0;
     }
+    // ==========================================
+    // CÓDIGOS DE BARRAS (EAN-13) — solo en la lista "Fraccionado por mayor"
+    // ==========================================
+    const M1_CODIGOS_BARRAS = {"picada dulce": "2000000000107", "picada salada": "2000000000206", "mix eco banana": "2000000000305", "mix cervecero": "2000000000404", "mix premium": "2000000000503", "mix seco": "2000000000602", "granola coco y miel": "2000000000701", "almendra non pareil 4 nacional": "2000000000800", "nueces mariposa extralight": "2000000000909", "castanas de caju w4 nat vietnam": "2000000001005", "castanas de caju tostadas y saladas": "2000000001104", "pistachos tostados salados c cascara": "2000000001203", "mani tostado con sal premium": "2000000001302", "mani tostado sin sal premium": "2000000001401", "mani crocante japones": "2000000001500", "garrapinada de mani": "2000000001609", "hibiscus flor de jamaica": "2000000001708", "pasas de uva flame premium": "2000000001807", "ciruelas sin carozo grandes 88 110": "2000000001906", "datiles con carozo deglet": "2000000002002", "tomates deshidratados": "2000000002101", "almohaditas rellenas de frutilla": "2000000002200", "almohaditas rellenas de avellana": "2000000002309", "almohaditas rellenas de limon": "2000000002408", "almohaditas rellenas de chocolate": "2000000002507", "aritos frutales": "2000000002606", "mani con chocolate semi amargo": "2000000002705", "lentejas de chocolate multicolor": "2000000002804"};
+    function m1_normNombre(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+    function m1_codigoBarras(p) { return (p && (p.codigoBarras || M1_CODIGOS_BARRAS[m1_normNombre(p.nombre)])) || ''; }
+    function m1_conCodigos(lista) { return !!lista && /fraccion/i.test(lista.nombre || ''); }
+
+    const M1_EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    const M1_EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+    const M1_EAN_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+    const M1_EAN_P = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+    const m1_barrasCache = {};
+    // Devuelve una imagen PNG (dataURL) del código EAN-13 con sus números abajo. Relación de aspecto fija 113:40.
+    function m1_barrasImg(code) {
+        code = String(code || '');
+        if (!/^\d{13}$/.test(code)) return '';
+        if (m1_barrasCache[code]) return m1_barrasCache[code];
+        let d = code.split('').map(Number);
+        let bits = '101';
+        for (let i = 1; i <= 6; i++) bits += (M1_EAN_P[d[0]][i - 1] === 'L' ? M1_EAN_L : M1_EAN_G)[d[i]];
+        bits += '01010';
+        for (let i = 7; i <= 12; i++) bits += M1_EAN_R[d[i]];
+        bits += '101';
+        let s = 8, W = 113, H = 40;
+        let cv = document.createElement('canvas'); cv.width = W * s; cv.height = H * s;
+        let g = cv.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
+        g.fillStyle = '#000000';
+        for (let i = 0; i < 95; i++) {
+            if (bits[i] !== '1') continue;
+            let guard = (i < 3) || (i >= 45 && i < 50) || (i >= 92);
+            g.fillRect((11 + i) * s, 2 * s, s, (guard ? 33 : 28) * s);
+        }
+        g.font = 'bold ' + (8 * s) + 'px Arial, Helvetica, sans-serif'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+        let y = 39 * s;
+        g.fillText(code[0], 5 * s, y);
+        g.fillText(code.slice(1, 7), (11 + 3 + 21) * s, y);
+        g.fillText(code.slice(7), (11 + 50 + 21) * s, y);
+        return (m1_barrasCache[code] = cv.toDataURL('image/png'));
+    }
+    function m1_barrasHtml(lista, p, ancho) {
+        if (!m1_conCodigos(lista)) return '';
+        let img = m1_barrasImg(m1_codigoBarras(p));
+        if (!img) return '';
+        return `<div style="margin-top:6px;"><img src="${img}" style="width:${ancho}px; height:auto; display:block;"></div>`;
+    }
+
     function m1_sugeridoLista(lista, precio) {
         let pct = m1_pctSugeridoLista(lista);
         return (pct > 0 && precio > 0) ? redondear(precio * (1 + pct / 100)) : null;
@@ -1579,6 +1627,7 @@
                     <td style="text-align:left; border-bottom:1px solid #f0f0f0; padding:12px 6px; max-width:220px;">
                         <b style="color:#2c3e50; font-size:16px;">${p.nombre}</b>
                         ${p.descripcion ? `<br><span style="font-size:12px; color:#888;"><i>${p.descripcion}</i></span>` : ''}
+                        ${m1_barrasHtml(lista, p, 150)}
                     </td>`;
                 if (isProveedor) {
                     filasHtml += `<td style="border-bottom:1px solid #f0f0f0; text-align:center;"><b style="color:#2980b9; font-size:17px;">$${p.costo}</b></td>`;
@@ -1717,6 +1766,7 @@
                         <td style="text-align:left; border-bottom:1px solid #f0f0f0; padding:12px 5px; max-width:150px;">
                             <b style="color:var(--dark); font-size:14px;">${p.nombre}</b>
                             ${p.descripcion ? `<br><span style="font-size:11px; color:#888;"><i>${p.descripcion}</i></span>` : ''}
+                            ${m1_barrasHtml(lista, p, 130)}
                         </td>`;
 
                     if (isProveedor) {
@@ -3640,7 +3690,9 @@
         doc.setFont("helvetica", "normal");
         doc.text(`Actualizada al: ${fechaHoy}`, doc.internal.pageSize.getWidth() / 2, 25, { align: "center" });
 
+        let conCod = !isProveedor && m1_conCodigos(lista);
         let headers = ['PRODUCTO'];
+        if (conCod) headers.push('CÓDIGO DE BARRAS');
         if(isProveedor) headers.push('COSTO BASE');
         else {
             lista.columnas.forEach(c => {
@@ -3662,6 +3714,7 @@
                     if (p.descripcion && p.descripcion.trim() !== "") nombreDisplay += `\n(${p.descripcion})`;
 
                     let row = [nombreDisplay];
+                    if (conCod) row.push({ content: '', code: m1_codigoBarras(p) });
                     if(isProveedor) row.push(`$${p.costo}`);
                     else {
                         lista.columnas.forEach(c => {
@@ -3697,13 +3750,27 @@
             theme: 'striped',
             styles: { fontSize: 8.5, cellPadding: 1.5, valign: 'middle' },
             headStyles: { fillColor: [52, 73, 94], textColor: [255, 255, 255], halign: 'center', fontSize: 9 },
-            columnStyles: { 0: { cellWidth: (!isProveedor && m1_pctSugeridoLista(lista) > 0) ? 60 : 85, fontStyle: 'bold' } },
+            columnStyles: conCod
+                ? { 0: { cellWidth: 52, fontStyle: 'bold' }, 1: { cellWidth: 36 } }
+                : { 0: { cellWidth: (!isProveedor && m1_pctSugeridoLista(lista) > 0) ? 60 : 85, fontStyle: 'bold' } },
             didParseCell: function(data) {
+                if (data.section === 'body' && data.row.raw.length > 1 && conCod && data.column.index === 1) {
+                    data.cell.styles.minCellHeight = 14.5;
+                }
                 if (data.section === 'body' && data.column.index > 0 && data.row.raw.length > 1) {
                     data.cell.styles.halign = 'center';
-                    // columnas de sugerido (las pares: 2, 4, ...) en verde
-                    if (!isProveedor && m1_pctSugeridoLista(lista) > 0 && data.column.index % 2 === 0) {
+                    // columnas de sugerido en verde (alternan con las de precio)
+                    if (!isProveedor && m1_pctSugeridoLista(lista) > 0 && (data.column.index - (conCod ? 1 : 0)) % 2 === 0 && data.column.index > (conCod ? 1 : 0)) {
                         data.cell.styles.textColor = [0, 107, 60]; data.cell.styles.fontStyle = 'bold';
+                    }
+                }
+            },
+            didDrawCell: function(data) {
+                if (conCod && data.section === 'body' && data.column.index === 1 && data.cell.raw && data.cell.raw.code) {
+                    let img = m1_barrasImg(data.cell.raw.code);
+                    if (img) {
+                        let w = Math.min(data.cell.width - 2, 34), h = w * 40 / 113;
+                        doc.addImage(img, 'PNG', data.cell.x + (data.cell.width - w) / 2, data.cell.y + (data.cell.height - h) / 2, w, h);
                     }
                 }
             },
