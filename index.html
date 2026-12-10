@@ -2065,7 +2065,8 @@
                             <button onclick="event.stopPropagation(); m2_editarFechaVisita('${c.id}')" style="background:none; border:none; color:var(--info); font-size:12px; padding:0; margin-left:6px; cursor:pointer;">✏️</button>
                         </div>
                         <div style="text-align:right; cursor:pointer;" onclick="m2_abrirDetalleCliente('${c.id}')">
-                            ${c.deuda > 0 ? `<span style="font-size:12px; color:var(--danger); font-weight:bold;">Debe $${c.deuda}</span><br>` : ''}
+                            ${c.deuda > 0 ? `<span style="font-size:12px; color:var(--danger); font-weight:bold;">Debe $${c.deuda}</span><br>
+                            <button onclick="event.stopPropagation(); m2_avisoDeuda('${c.id}')" style="background:#25d366; color:#fff; border:none; border-radius:6px; padding:5px 9px; font-size:11px; font-weight:bold; cursor:pointer; margin:3px 0;">💬 Aviso de deuda</button><br>` : ''}
                             <span style="font-size:11px; color:var(--info);">Abrir →</span>
                         </div>
                     </div>
@@ -2073,6 +2074,36 @@
             });
         });
         cont.innerHTML = html;
+    }
+
+    // Arma el número para wa.me (Argentina): deja solo dígitos y agrega 549 si hace falta.
+    function m2_telefonoWA(t) {
+        let d = String(t || '').replace(/\D/g, '');
+        if (!d) return '';
+        d = d.replace(/^00/, '');
+        if (d.startsWith('549')) return d;
+        if (d.startsWith('54')) return '549' + d.slice(2);
+        d = d.replace(/^0/, '');
+        d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2'); // saca el 15 (ej: 11 15 3898 8346)
+        return '549' + d;
+    }
+
+    // Aviso de deuda amable por WhatsApp. Se abre el chat con el mensaje armado (se puede editar antes de enviar).
+    function m2_avisoDeuda(cid) {
+        let c = db.clientes.find(x => x.id === cid);
+        if (!c) return;
+        let deuda = parseFloat(c.deuda) || 0;
+        if (deuda <= 0) return alert("🎉 " + c.nombre + " no tiene deuda pendiente.");
+        let ultVisita = c.ultimaVisita ? ` (última visita: ${c.ultimaVisita})` : '';
+        let texto = `Hola ${c.nombre}! 👋 ¿Cómo andan? Les escribimos de marJav 🌰\n\n` +
+            `Pasamos a recordarles, con mucho cariño, que nos quedó un saldo pendiente de la consignación${ultVisita}:\n\n` +
+            `💰 *Saldo a abonar: $${deuda.toLocaleString('es-AR')}*\n\n` +
+            `Pueden pasarlo por transferencia o lo coordinamos en la próxima visita, como les quede más cómodo. ` +
+            `Si ya lo abonaron o algo no les cierra, avísennos y lo revisamos juntos 🙌\n\n` +
+            `¡Muchas gracias por todo y un abrazo!\nEquipo marJav 🌰`;
+        let tel = m2_telefonoWA(c.telefono);
+        if (!tel && !confirm(c.nombre + " no tiene teléfono cargado. ¿Abrir WhatsApp igual para elegir el contacto a mano?")) return;
+        window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
     }
 
     function m2_abrirDetalleCliente(cid) {
@@ -2222,7 +2253,7 @@
         <div style="background:#fff; padding:10px; border-radius:12px; border:1px solid #eee; box-shadow: 0 2px 5px rgba(0,0,0,0.05); animation: fadeIn 0.2s;">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #eee; padding-bottom:10px; margin-bottom:10px;">
                 <h4 style="margin:0; color:var(--primary);">Local: ${c.nombre}</h4>
-                <span style="font-size:11px; color:#666;">Deuda Ant: <b>$${c.deuda}</b></span>
+                <span style="font-size:11px; color:#666; text-align:right;">Deuda Ant: <b>$${c.deuda}</b>${c.deuda > 0 ? `<br><button onclick="m2_avisoDeuda('${cid}')" style="background:#25d366; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:bold; cursor:pointer; margin-top:4px;">💬 Aviso de deuda</button>` : ''}</span>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px; font-size:11px; color:#888;">
@@ -2922,9 +2953,14 @@
         let ajuste = parseFloat(document.getElementById('m3-ajuste').value) || 0;
         let totalFinal = parseFloat(document.getElementById('m3-total').innerText) || 0;
 
+        // Lista usada (para clasificar la venta en Finanzas)
+        let listaSelId = document.getElementById('m3-lista-select').value;
+        let listaSel = listaSelId ? db.listas.find(l => l.id === listaSelId) : null;
+
         if (m3_editandoVentaId) {
             let existente = db.ventas.find(v => v.id === m3_editandoVentaId);
             if (existente) {
+                if (listaSel) { existente.listaId = listaSel.id; existente.listaNombre = listaSel.nombre; }
                 existente.fecha = f;
                 existente.cliente = c;
                 existente.items = carrito_venta;
@@ -2939,7 +2975,8 @@
         } else {
             let remito = {
                 id: Date.now().toString(), fecha: f, cliente: c, items: carrito_venta,
-                subtotal: subtotal, ajuste: ajuste, total: totalFinal, estado: 'Preparación', pago: 'Pendiente'
+                subtotal: subtotal, ajuste: ajuste, total: totalFinal, estado: 'Preparación', pago: 'Pendiente',
+                listaId: listaSel ? listaSel.id : null, listaNombre: listaSel ? listaSel.nombre : null
             };
             db.ventas.unshift(remito);
             saveDB(); carrito_venta = []; m3_renderCarrito(); document.getElementById('m3-cliente').value='';

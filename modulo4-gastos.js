@@ -283,7 +283,7 @@ function m4_renderPendientes() {
             let costoUnitario = producto ? (producto.esUnidad ? (producto.costo || 0) : (producto.costo || 0) / 10) : 0;
             if (!stockPorArticulo[pid]) stockPorArticulo[pid] = { cant: 0, valor: 0, costo: 0 };
             stockPorArticulo[pid].cant += s.cant;
-            stockPorArticulo[pid].valor += s.cant * (s.pV || 0);
+            stockPorArticulo[pid].valor += (typeof m2_valorStock === 'function') ? m2_valorStock(s) : s.cant * (s.pV || 0);
             stockPorArticulo[pid].costo += s.cant * costoUnitario;
         }
         if (tieneStock) localesConStock++;
@@ -371,6 +371,63 @@ function m4_renderPendientes() {
     `;
 }
 
+// Ganancia por tipo de venta (mismo criterio que la Ganancia Neta: cobrado − costo de lo vendido).
+function m4_gananciasPorTipo(desde, hasta) {
+    let filas = {};
+    const fila = (k) => (filas[k] = filas[k] || { cobrado: 0, costo: 0 });
+
+    (db.ventas || []).forEach(v => {
+        if (v.pago !== 'Pagado' || !m4_enRango(v.fecha, desde, hasta)) return;
+        let tipo = v.listaNombre ? 'Pedidos – ' + v.listaNombre : 'Pedidos (sin lista registrada)';
+        let f = fila(tipo);
+        f.cobrado += parseFloat(v.total) || 0;
+        f.costo += m4_costoVenta(v);
+    });
+    (db.historial_consignacion || []).forEach(h => {
+        if (!m4_enRango(h.fecha, desde, hasta)) return;
+        let f = fila('Consignación (visitas y cobros de deuda)');
+        if (h.tipo === 'pago') f.cobrado += parseFloat(h.monto) || 0;
+        else { f.cobrado += parseFloat(h.cobrado) || 0; f.costo += m4_costoConsignacion(h); }
+    });
+    (db.gastos || []).forEach(g => {
+        if (g.tipo === 'Ingreso' && m4_enRango(g.fecha, desde, hasta)) fila('Otros ingresos cargados a mano').cobrado += parseFloat(g.monto) || 0;
+    });
+
+    let lista = Object.keys(filas).map(k => ({ tipo: k, cobrado: filas[k].cobrado, costo: filas[k].costo, ganancia: filas[k].cobrado - filas[k].costo }));
+    lista.sort((a, b) => b.ganancia - a.ganancia);
+    return lista;
+}
+
+function m4_htmlGananciasPorTipo(desde, hasta) {
+    let filas = m4_gananciasPorTipo(desde, hasta);
+    if (!filas.length) return '';
+    let tot = filas.reduce((a, f) => ({ cobrado: a.cobrado + f.cobrado, costo: a.costo + f.costo, ganancia: a.ganancia + f.ganancia }), { cobrado: 0, costo: 0, ganancia: 0 });
+    let $ = n => '$' + Math.round(n).toLocaleString('es-AR');
+    let maxG = Math.max(...filas.map(f => Math.abs(f.ganancia)), 1);
+    let cuerpo = filas.map(f => {
+        let pct = f.cobrado > 0 ? Math.round(f.ganancia / f.cobrado * 100) : 0;
+        let ancho = Math.round(Math.abs(f.ganancia) / maxG * 100);
+        let color = f.ganancia >= 0 ? 'var(--success)' : 'var(--danger)';
+        return `<div style="padding:10px 0; border-bottom:1px solid #eee;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:baseline;">
+                <b style="font-size:13px;">${f.tipo}</b>
+                <b style="font-size:15px; color:${color};">${$(f.ganancia)}</b>
+            </div>
+            <div style="height:6px; background:#eee; border-radius:3px; margin:6px 0;"><div style="height:6px; width:${ancho}%; background:${color}; border-radius:3px;"></div></div>
+            <div style="font-size:11px; color:#888; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                <span>Cobrado ${$(f.cobrado)}</span><span>Costo ${$(f.costo)}</span><span>Margen ${pct}%</span>
+            </div>
+        </div>`;
+    }).join('');
+    return `<details class="familia-collapse" style="margin-top:12px; background:#fff;">
+        <summary><span>📊 Ganancias por tipo de venta</span><b style="margin-right:8px;">${$(tot.ganancia)}</b></summary>
+        <div style="padding:6px 14px 12px;">
+            ${cuerpo}
+            <div style="display:flex; justify-content:space-between; padding-top:10px; font-size:13px;"><b>TOTAL (= Ganancia Neta)</b><b>${$(tot.ganancia)}</b></div>
+            <p style="font-size:10px; color:#aaa; margin:6px 0 0;">Solo cuenta lo ya cobrado en el período elegido. Los pedidos hechos antes de esta versión aparecen como "sin lista registrada".</p>
+        </div></details>`;
+}
+
 function m4_renderResumen() {
     let desde = document.getElementById('m4-fecha-desde').value;
     let hasta = document.getElementById('m4-fecha-hasta').value;
@@ -425,6 +482,7 @@ function m4_renderResumen() {
             <div style="flex:1; min-width:90px;">Gastos (aparte)<br><b style="color:var(--danger);">-$${egresosPeriodo.toFixed(0)}</b></div>
         </div>
         <p style="font-size:9px; color:#aaa; margin:4px 0 0 0; text-align:center;">Los gastos afectan la Caja pero no la Ganancia Neta (que es Cobrado − Costo).</p>
+        ${m4_htmlGananciasPorTipo(desde, hasta)}
         <button onclick="m4_editarCajaActual()" style="width:100%; margin-top:10px; background:none; border:1px dashed #ccc; color:#888; font-size:11px; padding:8px; border-radius:8px; cursor:pointer;">✏️ Corregir valor actual de Efectivo/Cuenta</button>
     `;
 
