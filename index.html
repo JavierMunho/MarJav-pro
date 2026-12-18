@@ -210,6 +210,7 @@
                 <option value="producto">🆕 Nuevo Producto</option>
                 <option value="lista">📋 Nueva Lista</option>
                 <option value="combo">🎁 Nuevo Combo / Oferta</option>
+                <option value="codigos">🔢 Códigos de barras (ver / editar)</option>
                 <option value="proveedor">📥 Actualizar Lista Proveedor (PDF)</option>
             </select>
         </div>
@@ -279,6 +280,27 @@
 
                 <button id="m1-combo-btn-guardar" class="btn btn-accent" style="background:#e67e22; margin-top:15px;" onclick="m1_guardarCombo()">🎁 Calcular y Guardar Combo</button>
                 <button id="m1-combo-btn-cancelar" class="btn btn-outline" style="display:none; margin-top:8px;" onclick="m1_cancelarEdicionCombo()">✖ Cancelar edición</button>
+            </div>
+            </div>
+
+            <div id="m1-accion-codigos" style="display:none;">
+            <div class="section" style="background:#f3eefc; border-color:#d9c9f5;">
+                <h3 class="section-title" style="color:#5b3a99; border-bottom-color:#d9c9f5;">🔢 Códigos de barras</h3>
+                <p style="font-size:11px; color:#555; margin-top:0;">Mirá y corregí el código de cada producto antes de imprimir. Si escribís 12 números, el último (verificador) se calcula solo.</p>
+                <label style="margin-top:0;">Mostrar el código de barras en las listas:</label>
+                <div id="m1-cb-listas" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+                <input type="text" id="m1-cb-buscar" placeholder="🔎 Buscar producto..." oninput="m1_cb_renderTabla()" style="margin-top:0;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                    <select id="m1-cb-filtro" onchange="m1_cb_renderTabla()" style="flex:1; min-width:150px; margin-top:0;">
+                        <option value="">Todos los productos</option>
+                        <option value="con">Solo con código</option>
+                        <option value="sin">Solo sin código</option>
+                        <option value="prob">Solo con problemas</option>
+                    </select>
+                    <button class="btn btn-outline" style="flex:1; min-width:150px; margin-top:0;" onclick="m1_cb_generarFaltantes()">🎲 Generar los que faltan</button>
+                </div>
+                <div id="m1-cb-resumen" style="font-size:11px; color:#666; margin:8px 0;"></div>
+                <div id="m1-cb-tabla"></div>
             </div>
             </div>
 
@@ -492,10 +514,10 @@
 
 </div>
 
-<script src="modulo4-gastos.js"></script>
-<script src="modulo1-importar-precios.js"></script>
-<script src="respaldos.js"></script>
-<script src="modulo1-listas.js"></script>
+<script src="modulo4-gastos.js?v=20261210"></script>
+<script src="modulo1-importar-precios.js?v=20261210"></script>
+<script src="respaldos.js?v=20261210"></script>
+<script src="modulo1-listas.js?v=20261210"></script>
 
 <script>
     // ==========================================
@@ -1045,10 +1067,97 @@
     // ==========================================
     // CÓDIGOS DE BARRAS (EAN-13) — solo en la lista "Fraccionado por mayor"
     // ==========================================
-    const M1_CODIGOS_BARRAS = {"picada dulce": "2000000000107", "picada salada": "2000000000206", "mix eco banana": "2000000000305", "mix cervecero": "2000000000404", "mix premium": "2000000000503", "mix seco": "2000000000602", "granola coco y miel": "2000000000701", "almendra non pareil 4 nacional": "2000000000800", "nueces mariposa extralight": "2000000000909", "castanas de caju w4 nat vietnam": "2000000001005", "castanas de caju tostadas y saladas": "2000000001104", "pistachos tostados salados c cascara": "2000000001203", "mani tostado con sal premium": "2000000001302", "mani tostado sin sal premium": "2000000001401", "mani crocante japones": "2000000001500", "garrapinada de mani": "2000000001609", "hibiscus flor de jamaica": "2000000001708", "pasas de uva flame premium": "2000000001807", "ciruelas sin carozo grandes 88 110": "2000000001906", "datiles con carozo deglet": "2000000002002", "tomates deshidratados": "2000000002101", "almohaditas rellenas de frutilla": "2000000002200", "almohaditas rellenas de avellana": "2000000002309", "almohaditas rellenas de limon": "2000000002408", "almohaditas rellenas de chocolate": "2000000002507", "aritos frutales": "2000000002606", "mani con chocolate semi amargo": "2000000002705", "lentejas de chocolate multicolor": "2000000002804"};
+    const M1_CODIGOS_BARRAS = {"picada dulce": "0400000000015", "picada salada": "0400000000022", "mix eco banana": "0400000000039", "mix cervecero": "0400000000046", "mix premium": "0400000000053", "mix seco": "0400000000060", "granola coco y miel": "0400000000077", "almendra non pareil 4 nacional": "0400000000084", "nueces mariposa extralight": "0400000000091", "castanas de caju w4 nat vietnam": "0400000000107", "castanas de caju tostadas y saladas": "0400000000114", "pistachos tostados salados c cascara": "0400000000121", "mani tostado con sal premium": "0400000000138", "mani tostado sin sal premium": "0400000000145", "mani crocante japones": "0400000000152", "garrapinada de mani": "0400000000169", "hibiscus flor de jamaica": "0400000000176", "pasas de uva flame premium": "0400000000183", "ciruelas sin carozo grandes 88 110": "0400000000190", "datiles con carozo deglet": "0400000000206", "tomates deshidratados": "0400000000213", "almohaditas rellenas de frutilla": "0400000000220", "almohaditas rellenas de avellana": "0400000000237", "almohaditas rellenas de limon": "0400000000244", "almohaditas rellenas de chocolate": "0400000000251", "aritos frutales": "0400000000268", "mani con chocolate semi amargo": "0400000000275", "lentejas de chocolate multicolor": "0400000000282"};
     function m1_normNombre(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
-    function m1_codigoBarras(p) { return (p && (p.codigoBarras || M1_CODIGOS_BARRAS[m1_normNombre(p.nombre)])) || ''; }
-    function m1_conCodigos(lista) { return !!lista && /fraccion/i.test(lista.nombre || ''); }
+    // Código editable por producto (p.codigoBarras). Si nunca se editó, usa la tabla base.
+    function m1_codigoBarras(p) {
+        if (!p) return '';
+        if (p.codigoBarras !== undefined && p.codigoBarras !== null) return String(p.codigoBarras);
+        return M1_CODIGOS_BARRAS[m1_normNombre(p.nombre)] || '';
+    }
+    // Cada lista elige si lleva códigos (lista.conCodigos). Si nunca se eligió, solo "Fraccionado por mayor".
+    function m1_conCodigos(lista) {
+        if (!lista) return false;
+        if (lista.conCodigos !== undefined) return !!lista.conCodigos;
+        return /fraccion/i.test(lista.nombre || '');
+    }
+
+    // ---------- Pantalla para ver / editar códigos ----------
+    function m1_ean13Check(p12) {
+        let t = 0; for (let i = 0; i < 12; i++) t += parseInt(p12[i]) * (i % 2 ? 3 : 1);
+        return String((10 - t % 10) % 10);
+    }
+    function m1_cb_estado(code, pid) {
+        if (!code) return { ok: false, vacio: true, msg: 'Sin código' };
+        if (!/^\d{13}$/.test(code)) return { ok: false, msg: 'Debe tener 13 números' };
+        if (m1_ean13Check(code.slice(0, 12)) !== code[12]) return { ok: false, msg: 'Dígito verificador incorrecto (debería ser ' + m1_ean13Check(code.slice(0, 12)) + ')' };
+        if (/^(2|02)/.test(code)) return { ok: false, msg: 'Empieza con 2: los sistemas lo leen como código de balanza' };
+        let rep = db.productos.filter(x => x.id !== pid && m1_codigoBarras(x) === code);
+        if (rep.length) return { ok: false, aviso: true, msg: 'Repetido en: ' + rep.map(x => x.nombre).join(', ') };
+        return { ok: true, msg: 'Código válido' };
+    }
+    function m1_cb_render() { m1_cb_renderListas(); m1_cb_renderTabla(); }
+    function m1_cb_renderListas() {
+        let c = document.getElementById('m1-cb-listas'); if (!c) return;
+        c.innerHTML = db.listas.map(l => `<label class="chk-label" style="padding:6px 10px; font-size:12px; margin:0;"><input type="checkbox" ${m1_conCodigos(l) ? 'checked' : ''} onchange="m1_cb_toggleLista('${l.id}', this.checked)" style="width:16px; height:16px;"> ${l.nombre}</label>`).join('');
+    }
+    function m1_cb_toggleLista(lid, v) {
+        let l = db.listas.find(x => x.id === lid); if (!l) return;
+        l.conCodigos = !!v; saveDB();
+    }
+    function m1_cb_renderTabla() {
+        let cont = document.getElementById('m1-cb-tabla'); if (!cont) return;
+        let q = m1_normNombre(document.getElementById('m1-cb-buscar').value);
+        let filtro = document.getElementById('m1-cb-filtro').value;
+        let html = '', total = 0, con = 0, prob = 0;
+        db.familias.forEach(f => {
+            let filas = '';
+            db.productos.filter(p => p.familia === f).forEach(p => {
+                let code = m1_codigoBarras(p), est = m1_cb_estado(code, p.id);
+                total++; if (code) con++; if (!est.ok) prob++;
+                if (q && !m1_normNombre(p.nombre).includes(q)) return;
+                if (filtro === 'con' && !code) return;
+                if (filtro === 'sin' && code) return;
+                if (filtro === 'prob' && (est.ok || est.vacio)) return;
+                let img = est.vacio || !/^\d{13}$/.test(code) ? '' : m1_barrasImg(code);
+                let color = est.ok ? '#27ae60' : (est.vacio ? '#999' : '#c0392b');
+                filas += `<div class="card-item" style="padding:10px; margin-bottom:8px;">
+                    <b style="font-size:13px;">${p.nombre}</b>
+                    <div style="display:flex; gap:10px; align-items:center; margin-top:6px;">
+                        <input type="text" inputmode="numeric" maxlength="13" value="${code}" placeholder="13 números" onchange="m1_cb_editar('${p.id}', this.value)" style="flex:1; margin:0; font-family:monospace; font-size:14px; letter-spacing:1px;">
+                        ${img ? `<img src="${img}" style="width:100px; height:auto; border:1px solid #eee; background:#fff;">` : ''}
+                    </div>
+                    <div style="font-size:11px; margin-top:4px; color:${color};">${est.ok ? '✅' : (est.vacio ? '➖' : '⚠️')} ${est.msg}</div>
+                </div>`;
+            });
+            if (filas) html += `<div style="background:#e67e22; color:#fff; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; margin:12px 0 6px; text-transform:uppercase;">${f}</div>` + filas;
+        });
+        cont.innerHTML = html || '<p style="font-size:12px; color:#888;">No hay productos con ese filtro.</p>';
+        document.getElementById('m1-cb-resumen').textContent = `${con} de ${total} productos con código · ${prob} para revisar`;
+    }
+    function m1_cb_editar(pid, val) {
+        let p = db.productos.find(x => x.id === pid); if (!p) return;
+        let v = String(val || '').replace(/\D/g, '');
+        if (v === '') { p.codigoBarras = ''; saveDB(); return m1_cb_renderTabla(); }
+        if (v.length === 12) v += m1_ean13Check(v);
+        if (v.length !== 13) { alert('⚠️ El código tiene que tener 13 números (o 12 y yo calculo el último).'); return m1_cb_renderTabla(); }
+        let correcto = m1_ean13Check(v.slice(0, 12));
+        if (v[12] !== correcto) {
+            if (!confirm(`El último número (verificador) no coincide. Debería ser ${correcto}.\n\n¿Corregirlo y guardar ${v.slice(0, 12) + correcto}?`)) return m1_cb_renderTabla();
+            v = v.slice(0, 12) + correcto;
+        }
+        if (/^(2|02)/.test(v) && !confirm('⚠️ Este código empieza con 2: los sistemas de los proveedores lo leen como código de BALANZA.\n\n¿Guardarlo igual?')) return m1_cb_renderTabla();
+        p.codigoBarras = v; saveDB(); m1_cb_renderTabla();
+    }
+    function m1_cb_generarFaltantes() {
+        let sin = db.productos.filter(p => !m1_codigoBarras(p));
+        if (!sin.length) return alert('✅ Todos los productos ya tienen código.');
+        if (!confirm(`Voy a crear códigos nuevos (empiezan con 04) para ${sin.length} producto(s) que no tienen. Los que ya tienen no se tocan. ¿Seguir?`)) return;
+        let max = 0;
+        db.productos.forEach(p => { let c = m1_codigoBarras(p); if (/^04\d{11}$/.test(c)) max = Math.max(max, parseInt(c.slice(2, 12))); });
+        sin.forEach(p => { max++; let b = '04' + String(max).padStart(10, '0'); p.codigoBarras = b + m1_ean13Check(b); });
+        saveDB(); m1_cb_renderTabla();
+    }
 
     const M1_EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
     const M1_EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
