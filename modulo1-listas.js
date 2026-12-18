@@ -10,10 +10,11 @@
 // que muestra/oculta los formularios de creación para no saturar la pantalla.
 
 function m1_mostrarAccion(accion) {
-    ['producto', 'lista', 'combo', 'proveedor'].forEach(a => {
+    ['producto', 'lista', 'combo', 'proveedor', 'codigos'].forEach(a => {
         let el = document.getElementById('m1-accion-' + a);
         if (el) el.style.display = (a === accion) ? 'block' : 'none';
     });
+    if (accion === 'codigos' && typeof m1_cb_render === 'function') m1_cb_render();
 }
 
 function m1_renderListadoListas() {
